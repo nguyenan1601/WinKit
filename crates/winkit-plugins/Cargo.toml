@@ -1,0 +1,19 @@
+[package]
+name = "winkit-plugins"
+description = "Plugin mẫu của WinKit: VietText"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio-util.workspace = true
+unicode-normalization = "0.1"
+winkit-core.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread"] }
