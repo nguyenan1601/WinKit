@@ -1,0 +1,28 @@
+[package]
+name = "winkit-core"
+description = "Hợp đồng plug-in, tác vụ nền và tìm kiếm tiếng Việt của WinKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+serde = ["dep:serde"]
+
+[dependencies]
+memchr = "2"
+rayon = "1"
+serde = { workspace = true, features = ["rc"], optional = true }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "test-util"] }
