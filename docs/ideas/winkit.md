@@ -50,7 +50,7 @@ Thay vì ôm đồm nhiều công cụ rời rạc, P0 tập trung làm thật s
 | Bất đồng bộ & đa luồng | `tokio`, `rayon` | Runtime mạng/IO bất đồng bộ; thread pool riêng có giới hạn luồng cho quét & băm để không làm nghẽn tìm kiếm |
 | Quét ổ & phát hiện trùng | `rayon` + `read_dir_entries` (`winkit-win`), `blake3` | Quét cây thư mục bỏ qua junction/OneDrive recall; lọc trùng 3 tầng (`size -> partial hash -> BLAKE3`) |
 | Lưu trữ cục bộ | `rusqlite` (`SQLite`, liên kết thư viện C) | Lưu lịch sử Clipboard văn bản (opt-in) và/hoặc metadata chỉ mục |
-| Truyền file LAN & QR | `axum` (HTTP/1.1 streaming trên TCP), `qrcode` | 1 giao thức duy nhất cho P0 (hỗ trợ HTTP `Range` nối tiếp cho download); bỏ `QUIC`/`quinn` |
+| Truyền file LAN & QR | `hyper` (HTTP/1.1 streaming trên TCP), `qrcode` | 1 giao thức duy nhất cho P0 (hỗ trợ HTTP `Range` nối tiếp cho download); bỏ `QUIC`/`quinn` |
 | Benchmark độc lập | `winkit-bench` (binary riêng) | Tách khỏi GUI `winkit.exe` để tránh vướng console subsystem và không làm phình file phát hành |
 
 ---
@@ -90,7 +90,7 @@ Thay vì ôm đồm nhiều công cụ rời rạc, P0 tập trung làm thật s
    - Lọc trùng **3 tầng**: `kích thước` -> `băm đầu/cuối` -> `BLAKE3` toàn bộ; kiểm tra lại trước khi chuyển vào Thùng rác qua `IFileOperation` và luôn giữ ít nhất 1 bản.
    - Preset phân tích dung lượng `Zalo PC` & `Downloads` ở **chế độ chỉ đọc + mở thư mục an toàn**.
 3. **`LAN Drop & Phone QR` (`winkit-lan-drop`):**
-   - Chia sẻ **1 file (hoặc gói `.zip` cho nhiều file)** từ PC sang điện thoại/PC khác qua **HTTP/1.1 streaming (`axum`) + mã QR**, hỗ trợ `Range` nối tiếp, chọn đúng card mạng LAN (lọc IP ảo VPN/WSL/Hyper-V) và cho phép người dùng đổi IP thủ công.
+   - Chia sẻ **1 file (hoặc gói `.zip` cho nhiều file)** từ PC sang điện thoại/PC khác qua **HTTP/1.1 streaming (`hyper`) + mã QR**, hỗ trợ `Range` nối tiếp, chọn đúng card mạng LAN (lọc IP ảo VPN/WSL/Hyper-V) và cho phép người dùng đổi IP thủ công.
    - Chẩn đoán gợi ý nguyên nhân khi điện thoại không kết nối được (Firewall / mạng Public / khả năng AP Isolation -> gợi ý Mobile Hotspot).
    - *(Mục tiêu mở rộng trong Tuần 10–11 nếu chiều tải đã ổn trên iOS & Android)*: Chiều gửi ngược từ điện thoại lên PC có xác nhận trên PC.
 4. **1 Plugin mẫu độc lập (`winkit-plugins`):**

@@ -145,6 +145,8 @@ pub struct ActionDescriptor {
 #[derive(Debug, Clone)]
 pub enum ActionOutcome {
     Done { message: Option<String> },
+    /// App chép chuỗi vào clipboard rồi báo "Đã sao chép".
+    CopyText(String),
     Navigate { view: ViewId, payload: Option<ActionPayload> },
     Started(JobId),
 }

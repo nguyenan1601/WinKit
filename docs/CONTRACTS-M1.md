@@ -77,6 +77,10 @@ impl QueryCoordinator {
 
 `ActionPayload` có thêm biến thể `Empty` cho lệnh không kèm dữ liệu ("Mở Thùng rác", "Mở Disk Radar"). UI chạy `item.payload.unwrap_or(ActionPayload::Empty)`; action kiểu này chỉ `describe` ra `Some` với `Empty`, nên không lẫn vào menu `Tab` của tệp.
 
+`ActionOutcome` có thêm `CopyText(String)`: app chép chuỗi vào clipboard rồi hiện toast "Đã sao chép". `Done { message }` chỉ hiện toast, không đụng clipboard.
+
+Cam kết cho provider: `CommandProvider::query` luôn chạy trên một worker của `rayon::ThreadPool` tìm kiếm, nên provider được dùng `rayon::join` để chia việc. Không giữ khóa nào khi gọi `join`/`scope`/`install`. `PreparedQuery: Send + Sync`. `fold_into`, `accent_key`, `score_vietnamese_match`, `PreparedQuery` có ở gốc crate.
+
 Closure của job trả về sau khi token đã hủy thì kết quả là `Cancelled { partial_report }`, với báo cáo lấy từ giá trị trả về nếu là `Ok`, nếu không thì từ `set_partial_report`. `Failed` cũng mang `partial_report` đã đặt.
 
 `PreparedQuery` có thêm `folded(&self) -> &str`.
@@ -127,6 +131,12 @@ pub fn apply_chrome(w: WindowHandle<'_>, c: WindowChrome) -> Result<(), WinBridg
 pub struct ScreenRect { pub x: i32, pub y: i32, pub width: i32, pub height: i32 }   // pixel vật lý
 pub fn work_area_at_cursor() -> Result<ScreenRect, WinBridgeError>;
 
+// SafeTrash chỉ so từng tệp với hạn mức; caller dùng hàm này để chặn cả lô vượt phần còn trống của Thùng rác.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecycleBinStatus { pub used_bytes: u64, pub item_count: u64, pub max_bytes: Option<u64> }
+pub fn recycle_bin_status(path: &Path) -> Result<RecycleBinStatus, WinBridgeError>; // SHQueryRecycleBinW + MaxCapacity
+
+// Mọi hàm nhận path (read_dir_entries, entry_hint, inspect_path…) phải chạy được với path dài hơn 260 ký tự.
 // fs_meta: WinPathMeta có thêm `file_attributes: u32` và `last_write_100ns: u64` (FileBasicInfo, cùng handle)
 pub fn inspect_file(file: &std::fs::File) -> Result<WinPathMeta, WinBridgeError>; // kiểm tra đúng handle đang đọc
 /// Đọc hint bằng FindFirstFileExW, không mở tệp. Mọi path không đến từ listing phải qua đây trước inspect_path.
@@ -154,6 +164,13 @@ pub fn open_folder(dir: &Path) -> Result<(), WinBridgeError>;
 pub fn reveal_in_explorer(path: &Path) -> Result<(), WinBridgeError>;
 // open_recycle_bin() cũng chạy trên luồng này.
 
+// dialogs: IFileOpenDialog trên luồng STA riêng, trả về ngay. `owner` là handle mượn, chỉ dùng làm cửa sổ cha.
+// Người dùng bấm Hủy -> nhận Vec rỗng / None. Chỉ trả mục có đường dẫn hệ tệp thật.
+pub fn pick_files(owner: WindowHandle<'_>, title: &str) -> Result<Receiver<Vec<PathBuf>>, WinBridgeError>;
+pub fn pick_folder(owner: WindowHandle<'_>, title: &str) -> Result<Receiver<Option<PathBuf>>, WinBridgeError>;
+/// (ngày, giờ) dạng DOS theo giờ địa phương, cho mốc thời gian trong ZIP. None nếu ngoài 1980–2107.
+pub fn filetime_to_local_dos(last_write_100ns: u64) -> Option<(u16, u16)>;
+
 pub struct SingleInstance;
 impl SingleInstance {
     /// `None` nếu đã có bản khác chạy; khi đó bản đang chạy nhận `on_second_launch` (gọi từ luồng nền).
@@ -161,6 +178,8 @@ impl SingleInstance {
         -> Result<Option<Self>, WinBridgeError>;
 }
 ```
+
+Cam kết chung: `ClipboardMonitor: Send + Sync`, `PowerMonitor: Send`; drop thì `Receiver` ngắt kết nối. `WinBridgeError::Os { code }` mang mã Win32 gốc (2, 3, 5, 267…) khi lỗi đến từ Win32, và HRESULT chỉ khi lỗi đến từ COM. `DirEntryInfo` không `#[non_exhaustive]`.
 
 ## winkit-plugins
 
@@ -174,7 +193,7 @@ pub enum LegacyEncoding { Vni, Tcvn3 }
 pub fn detect_legacy_encoding(input: &str) -> Option<LegacyEncoding>;  // thận trọng: nghi ngờ -> None
 ```
 
-Provider `viet-text.convert`. Action, theo đúng thứ tự: `viet-text.read-money`, `viet-text.from-vni`, `viet-text.from-tcvn3`. Mỗi action trả `Done { message: Some(kết quả) }`; tầng app sao chép `message` vào clipboard và hiện toast, nên plugin không cần `winkit-win`.
+Provider `viet-text.convert`. Action, theo đúng thứ tự: `viet-text.read-money`, `viet-text.from-vni`, `viet-text.from-tcvn3`. Mỗi action trả `CopyText(kết quả)`, nên plugin không cần `winkit-win`.
 
 Mọi ID dùng kebab-case.
 
