@@ -1,0 +1,22 @@
+# Rust build artifacts & local workspace toolchain/cache
+/target/
+/dist/
+/.toolchain/
+/.tmp/
+**/*.rs.bk
+*.pdb
+
+# Local runtime databases & logs
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Target dir riêng của từng phiên làm việc song song
+/target-*/

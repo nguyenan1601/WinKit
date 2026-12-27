@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = [".toolchain"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-only"
+repository = "https://github.com/nguyenan1601/WinKit"
+
+[workspace.dependencies]
+winkit-core = { path = "crates/winkit-core" }
+winkit-win = { path = "crates/winkit-win" }
+winkit-plugins = { path = "crates/winkit-plugins" }
+
+raw-window-handle = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", default-features = false }
+tokio-util = { version = "0.7", default-features = false }
+tracing = "0.1"
+# Hai crate này phải cùng phiên bản: macro #[implement] và chữ ký COM đổi theo từng bản.
+windows = "=0.62.2"
+windows-core = "=0.62.2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+# panic = "unwind" là bắt buộc: JobManager và registry dùng catch_unwind để cô lập plugin.
+[profile.dev]
+panic = "unwind"
+debug = "line-tables-only"
+
+[profile.release]
+panic = "unwind"
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,16 @@
+# Phát triển cục bộ không cần Visual Studio: Rust gnullvm + llvm-mingw trong .toolchain
+# (scripts/setup-gnullvm.ps1). Không đặt [build] target, để CI build đúng target phát hành MSVC.
+[build]
+target-dir = "target"
+
+[target.x86_64-pc-windows-gnullvm]
+linker = ".toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang.exe"
+
+# Bản portable không cần cài Visual C++ Redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[env]
+CC_x86_64_pc_windows_gnullvm = { value = ".toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang.exe", relative = true }
+CXX_x86_64_pc_windows_gnullvm = { value = ".toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang++.exe", relative = true }
+AR_x86_64_pc_windows_gnullvm = { value = ".toolchain/llvm-mingw/bin/llvm-ar.exe", relative = true }
