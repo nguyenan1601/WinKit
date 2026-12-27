@@ -1,0 +1,39 @@
+// Bộ biểu tượng nét 1,5 px trên lưới 20 px, tô màu theo giao diện.
+import { Theme } from "theme.slint";
+
+export enum IconKind { bolt, check, chevron-right, close, copy, devices, disk, enter, error, hub, info, keyboard, letters, list, money, monitor, moon, play, plug, refresh, search, sliders, sun, warning }
+
+export component Icon inherits Image {
+    in property <IconKind> kind;
+    in property <length> size: 20px;
+    in property <color> tint: Theme.text;
+
+    width: root.size;
+    height: root.size;
+    colorize: root.tint;
+    accessible-role: none;
+    source: root.kind == IconKind.check ? @image-url("icons/check.svg")
+        : root.kind == IconKind.chevron-right ? @image-url("icons/chevron-right.svg")
+        : root.kind == IconKind.close ? @image-url("icons/close.svg")
+        : root.kind == IconKind.copy ? @image-url("icons/copy.svg")
+        : root.kind == IconKind.devices ? @image-url("icons/devices.svg")
+        : root.kind == IconKind.disk ? @image-url("icons/disk.svg")
+        : root.kind == IconKind.enter ? @image-url("icons/enter.svg")
+        : root.kind == IconKind.error ? @image-url("icons/error.svg")
+        : root.kind == IconKind.hub ? @image-url("icons/hub.svg")
+        : root.kind == IconKind.info ? @image-url("icons/info.svg")
+        : root.kind == IconKind.keyboard ? @image-url("icons/keyboard.svg")
+        : root.kind == IconKind.letters ? @image-url("icons/letters.svg")
+        : root.kind == IconKind.list ? @image-url("icons/list.svg")
+        : root.kind == IconKind.money ? @image-url("icons/money.svg")
+        : root.kind == IconKind.monitor ? @image-url("icons/monitor.svg")
+        : root.kind == IconKind.moon ? @image-url("icons/moon.svg")
+        : root.kind == IconKind.play ? @image-url("icons/play.svg")
+        : root.kind == IconKind.plug ? @image-url("icons/plug.svg")
+        : root.kind == IconKind.refresh ? @image-url("icons/refresh.svg")
+        : root.kind == IconKind.search ? @image-url("icons/search.svg")
+        : root.kind == IconKind.sliders ? @image-url("icons/sliders.svg")
+        : root.kind == IconKind.sun ? @image-url("icons/sun.svg")
+        : root.kind == IconKind.warning ? @image-url("icons/warning.svg")
+        : @image-url("icons/bolt.svg");
+}

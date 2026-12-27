@@ -1,0 +1,128 @@
+import { Theme } from "../theme.slint";
+import { Icon, IconKind } from "../icons.slint";
+import {
+    ActionButton, ButtonKind, Caption, Divider, KeyCap, KeyCombo, Label, Notice, NoticeKind
+} from "../components.slint";
+import { Card, Page, Section } from "page.slint";
+
+export struct HubExample { input: string, output: string }
+export struct ShortcutRow { key: string, meaning: string }
+
+export global QuickHubView {
+    in property <[string]> hotkey;
+    /// Rỗng nghĩa là phím gọi nhanh đang hoạt động.
+    in property <string> hotkey-problem;
+    in property <[HubExample]> examples;
+    callback open-popup();
+    callback change-hotkey();
+    callback try-example(index: int);
+}
+
+component ExampleRow inherits Rectangle {
+    in property <HubExample> example;
+    callback clicked;
+
+    height: 60px;
+    background: touch.has-hover ? Theme.subtle : transparent;
+    animate background { duration: Theme.motion; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.example.input + ": " + root.example.output;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 16px;
+        Label { width: 152px; text: root.example.input; color: Theme.text-secondary; overflow: elide; }
+        Label {
+            horizontal-stretch: 1;
+            text: root.example.output;
+            font-weight: Theme.strong;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon { kind: IconKind.chevron-right; size: 16px; tint: Theme.text-secondary; }
+        }
+    }
+}
+
+export component QuickHubPage inherits Page {
+    in property <[ShortcutRow]> shortcuts: [
+        { key: "↑ ↓", meaning: "Chọn kết quả" },
+        { key: "Enter", meaning: "Chạy hành động mặc định" },
+        { key: "Tab", meaning: "Xem các hành động khác" },
+        { key: "Esc", meaning: "Quay lại hoặc đóng" },
+    ];
+
+    title: "Quick Hub";
+    lead: "Nhấn phím gọi nhanh ở bất kỳ đâu trong Windows, gõ hoặc dán nội dung, rồi nhấn Enter.";
+
+    HorizontalLayout {
+        spacing: 24px;
+        if QuickHubView.hotkey-problem == "": KeyCombo {
+            large: true;
+            keys: QuickHubView.hotkey;
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                ActionButton {
+                    text: "Mở Quick Hub";
+                    kind: ButtonKind.primary;
+                    clicked => { QuickHubView.open-popup(); }
+                }
+                ActionButton {
+                    text: "Đổi phím";
+                    kind: ButtonKind.quiet;
+                    clicked => { QuickHubView.change-hotkey(); }
+                }
+            }
+        }
+    }
+    if QuickHubView.hotkey-problem != "": Notice {
+        kind: NoticeKind.warning;
+        message: QuickHubView.hotkey-problem;
+        hint: "Bấm “Đổi phím” để chọn tổ hợp khác. Trong lúc đó bạn vẫn mở được Quick Hub bằng nút ở trên.";
+    }
+
+    Section {
+        title: "Thử ngay";
+        Card {
+            for example[index] in QuickHubView.examples: VerticalLayout {
+                if index > 0: Divider { }
+                ExampleRow {
+                    example: example;
+                    clicked => { QuickHubView.try-example(index); }
+                }
+            }
+        }
+    }
+
+    Section {
+        title: "Trong Quick Hub";
+        VerticalLayout {
+            spacing: 8px;
+            for shortcut in root.shortcuts: HorizontalLayout {
+                spacing: 16px;
+                HorizontalLayout {
+                    width: 56px;
+                    alignment: start;
+                    KeyCap { text: shortcut.key; }
+                }
+                Label { text: shortcut.meaning; color: Theme.text-secondary; }
+            }
+        }
+    }
+
+    Caption {
+        text: "Đóng cửa sổ này thì WinKit vẫn chạy ở khay hệ thống. Muốn thoát hẳn, bấm chuột phải vào biểu tượng WinKit ở khay rồi chọn Thoát.";
+        wrap: word-wrap;
+    }
+}

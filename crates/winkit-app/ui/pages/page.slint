@@ -1,0 +1,104 @@
+import { Theme } from "../theme.slint";
+import { Icon, IconKind } from "../icons.slint";
+import { Label, Caption, ScrollArea } from "../components.slint";
+
+/// Khung chung của mọi trang: tiêu đề, câu dẫn và cột nội dung rộng tối đa 720 px.
+export component Page {
+    in property <string> title;
+    in property <string> lead;
+
+    accessible-role: groupbox;
+    accessible-label: root.title;
+
+    ScrollArea {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        content-height: column.preferred-height;
+        column := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: min(root.width, 800px);
+            padding: 40px;
+            padding-top: 32px;
+            spacing: 24px;
+            alignment: start;
+            VerticalLayout {
+                spacing: 4px;
+                Label {
+                    text: root.title;
+                    font-size: Theme.size-display;
+                    font-weight: Theme.strong;
+                    accessible-role: text;
+                }
+                if root.lead != "": Label {
+                    text: root.lead;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+            }
+            @children
+        }
+    }
+}
+
+export component Section inherits VerticalLayout {
+    in property <string> title;
+    in property <string> description;
+
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Label { text: root.title; font-weight: Theme.strong; }
+            if root.description != "": Caption { text: root.description; wrap: word-wrap; }
+        }
+    }
+    @children
+}
+
+/// Khối có viền, chứa các hàng ngăn nhau bằng đường kẻ.
+export component Card inherits Rectangle {
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+    clip: true;
+    VerticalLayout {
+        padding: 1px;
+        @children
+    }
+}
+
+export struct PagePoint { icon: IconKind, title: string, detail: string }
+
+export component PointList inherits VerticalLayout {
+    in property <[PagePoint]> points;
+    spacing: 16px;
+    for point in root.points: HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 1px;
+            Icon { kind: point.icon; tint: Theme.accent; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Label { text: point.title; font-weight: Theme.strong; wrap: word-wrap; }
+            Label { text: point.detail; color: Theme.text-secondary; wrap: word-wrap; }
+        }
+    }
+}
+
+export component InDevelopment inherits HorizontalLayout {
+    spacing: 8px;
+    alignment: start;
+    VerticalLayout {
+        alignment: center;
+        Icon { kind: IconKind.info; size: 16px; tint: Theme.warning; }
+    }
+    Label { text: "Đang phát triển, chưa dùng được trong bản này."; color: Theme.warning; }
+}

@@ -1,0 +1,594 @@
+import { Theme } from "theme.slint";
+import { Icon, IconKind } from "icons.slint";
+import {
+    ActionButton, ButtonKind, Caption, Divider, IconButton, KeyCap, Label, NoticeKind,
+    ProgressBar, ScrollArea
+} from "components.slint";
+
+export enum HubPhase { idle, searching, results, no-results, actions, confirm }
+
+/// Lệnh từ bàn phím hoặc từ gợi ý ở chân popup. Rust quyết định ý nghĩa.
+export enum HubCommand { up, down, page-up, page-down, accept, open-actions, close-actions, escape }
+
+export struct HubRow {
+    title: string,
+    subtitle: string,
+    icon: IconKind,
+    /// Hàng này là câu trả lời: đặt chữ lớn, coi như nội dung chính.
+    answer: bool,
+}
+
+export struct HubSuggestion {
+    sample: string,
+    description: string,
+}
+
+export struct HubHint {
+    key: string,
+    label: string,
+    command: HubCommand,
+}
+
+export global Hub {
+    in property <HubPhase> phase;
+    in property <[HubSuggestion]> suggestions;
+    in property <[HubRow]> rows;
+    in property <int> selected;
+    /// Hàng mà danh sách hành động đang nói tới.
+    in property <HubRow> subject;
+    in property <[HubRow]> actions;
+    in property <int> selected-action;
+    in property <string> confirm-title;
+    in property <bool> confirm-accept;
+    in property <[HubHint]> hints;
+
+    in property <bool> notice-shown;
+    in property <NoticeKind> notice-kind;
+    in property <string> notice-message;
+    in property <string> notice-hint;
+
+    in property <bool> job-shown;
+    in property <bool> job-running;
+    in property <string> job-label;
+    in property <string> job-detail;
+    in property <float> job-progress;
+
+    callback edited(text: string);
+    callback command(command: HubCommand);
+    callback choose-suggestion(index: int);
+    callback run-row(index: int);
+    callback open-row-actions(index: int);
+    callback run-action(index: int);
+    callback confirm(accept: bool);
+    callback cancel-job();
+    callback focus-lost();
+}
+
+component RowFrame inherits Rectangle {
+    in property <bool> selected;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked;
+
+    border-radius: Theme.radius-row;
+    background: root.selected ? Theme.accent-soft : touch.has-hover ? Theme.subtle : transparent;
+    animate background { duration: Theme.motion; easing: ease-out; }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if root.selected: Rectangle {
+        x: 0px;
+        width: 3px;
+        height: min(root.height - 16px, 32px);
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
+    @children
+}
+
+/// Kết quả là một câu trả lời: chữ lớn, xuống dòng thoải mái, không cắt bớt.
+component AnswerRow inherits RowFrame {
+    in property <HubRow> entry;
+    in property <bool> actions-visible;
+    callback open-actions;
+
+    accessible-role: list-item;
+    accessible-label: root.entry.title;
+    accessible-description: root.entry.subtitle;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            if root.entry.subtitle != "": Caption { text: root.entry.subtitle; overflow: elide; }
+            Label {
+                text: root.entry.title;
+                font-size: root.entry.title.character-count <= 44 ? Theme.size-display
+                    : root.entry.title.character-count <= 120 ? 20px : Theme.size-title;
+                font-weight: Theme.strong;
+                line-height-factor: 1.35;
+                wrap: word-wrap;
+            }
+        }
+        if root.actions-visible: VerticalLayout {
+            alignment: start;
+            IconButton {
+                icon: IconKind.list;
+                label: "Hành động khác";
+                takes-focus: false;
+                clicked => { root.open-actions(); }
+            }
+        }
+    }
+}
+
+component ListRow inherits RowFrame {
+    in property <HubRow> entry;
+    in property <bool> actions-visible;
+    in property <string> key-hint;
+    callback open-actions;
+
+    min-height: 48px;
+    accessible-role: list-item;
+    accessible-label: root.entry.title;
+    accessible-description: root.entry.subtitle;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding: 8px;
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                kind: root.entry.icon;
+                tint: root.selected ? Theme.accent : Theme.text-secondary;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Label { text: root.entry.title; overflow: elide; }
+            if root.entry.subtitle != "": Label {
+                text: root.entry.subtitle;
+                font-size: Theme.size-caption;
+                color: Theme.text-secondary;
+                overflow: elide;
+            }
+        }
+        if root.key-hint != "": VerticalLayout {
+            alignment: center;
+            KeyCap { text: root.key-hint; }
+        }
+        if root.actions-visible: VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: IconKind.list;
+                label: "Hành động khác";
+                takes-focus: false;
+                clicked => { root.open-actions(); }
+            }
+        }
+    }
+}
+
+component FooterHint {
+    in property <HubHint> hint;
+    callback clicked;
+
+    height: 28px;
+    accessible-role: button;
+    accessible-label: root.hint.label;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: Theme.radius-row;
+        background: touch.has-hover ? Theme.subtle : transparent;
+        animate background { duration: Theme.motion; easing: ease-out; }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            KeyCap { text: root.hint.key; }
+        }
+        Text {
+            text: root.hint.label;
+            color: Theme.text-secondary;
+            font-size: Theme.size-caption;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component HubPopup inherits Window {
+    title: "Quick Hub";
+    no-frame: true;
+    always-on-top: true;
+    width: 680px;
+    height: content.preferred-height;
+    background: Theme.surface;
+    default-font-family: Theme.font;
+    default-font-size: Theme.size-body;
+    icon: @image-url("../assets/icon-64.png");
+    forward-focus: input;
+
+    /// Rust chỉ gọi khi mở popup hoặc khi người dùng bấm vào gợi ý, không gọi lúc đang gõ.
+    public function set-query(text: string) {
+        input.text = text;
+        input.set-selection-offsets(2147483647, 2147483647);
+    }
+    public function prepare() {
+        input.focus();
+        input.select-all();
+    }
+    public pure function query() -> string { input.text }
+    /// Chiều cao vừa với nội dung, cho công cụ chụp ảnh không có trình quản lý cửa sổ.
+    public pure function wanted-height() -> length { content.preferred-height }
+    out property <bool> is-dark: Theme.dark;
+    callback dark-changed();
+    changed is-dark => { root.dark-changed(); }
+
+    content := VerticalLayout {
+        padding: 1px;
+
+        FocusScope {
+            focus-on-click: false;
+            focus-on-tab-navigation: false;
+            height: clamp(input.preferred-height + 24px, 60px, 132px);
+
+            capture-key-pressed(event) => {
+                // Đang soạn dở bằng bộ gõ: mọi phím thuộc về bộ gõ.
+                if (input.preedit-text != "") { return reject; }
+                if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta) {
+                    return reject;
+                }
+                if (event.text == Key.UpArrow) { Hub.command(HubCommand.up); return accept; }
+                if (event.text == Key.DownArrow) { Hub.command(HubCommand.down); return accept; }
+                if (event.text == Key.PageUp) { Hub.command(HubCommand.page-up); return accept; }
+                if (event.text == Key.PageDown) { Hub.command(HubCommand.page-down); return accept; }
+                if (event.text == Key.Escape) { Hub.command(HubCommand.escape); return accept; }
+                if (event.text == Key.Backtab) { Hub.command(HubCommand.close-actions); return accept; }
+                if (event.text == Key.Tab) { Hub.command(HubCommand.open-actions); return accept; }
+                if (event.text == Key.Return) {
+                    if (!event.repeat) { Hub.command(HubCommand.accept); }
+                    return accept;
+                }
+                if (Hub.phase == HubPhase.confirm) {
+                    if (event.text == Key.LeftArrow) { Hub.command(HubCommand.up); return accept; }
+                    if (event.text == Key.RightArrow) { Hub.command(HubCommand.down); return accept; }
+                }
+                reject
+            }
+
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 16px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Icon { kind: IconKind.search; tint: Theme.text-secondary; }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    clip: true;
+                    if input.text == "" && input.preedit-text == "": Text {
+                        x: 0px;
+                        width: parent.width;
+                        text: "Gõ số tiền hoặc dán đoạn chữ lỗi phông";
+                        color: Theme.text-secondary;
+                        font-size: Theme.size-title;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                    input := TextInput {
+                        property <length> shift;
+                        property <length> scroll-y;
+                        x: self.shift;
+                        y: max(0px, (parent.height - self.height) / 2) - self.scroll-y;
+                        width: max(parent.width - self.shift, self.preferred-width);
+                        height: max(32px, self.preferred-height);
+                        // FocusScope xử lý Enter. Giữ nguyên ngắt dòng khi dán văn bản.
+                        single-line: false;
+                        font-size: Theme.size-title;
+                        color: Theme.text;
+                        selection-background-color: Theme.accent;
+                        selection-foreground-color: Theme.on-accent;
+                        text-cursor-width: 1.5px;
+                        vertical-alignment: center;
+                        accessible-role: text-input;
+                        accessible-label: "Quick Hub";
+                        accessible-placeholder-text: "Gõ số tiền hoặc dán đoạn chữ lỗi phông";
+                        edited => { Hub.edited(self.text); }
+                        cursor-position-changed(position) => {
+                            self.scroll-y = clamp(self.scroll-y, max(0px, position.y + 28px - parent.height), max(0px, position.y));
+                            self.scroll-y = min(self.scroll-y, max(0px, self.height - parent.height));
+                            if (position.x + self.shift < 0px) {
+                                self.shift = -position.x;
+                            } else if (position.x + self.shift > parent.width - 4px) {
+                                self.shift = parent.width - 4px - position.x;
+                            }
+                        }
+                        changed has-focus => {
+                            // Popup không cho phần tử nào khác giữ tiêu điểm,
+                            // nên mất tiêu điểm nghĩa là cửa sổ không còn hoạt động.
+                            if (!self.has-focus) { Hub.focus-lost(); }
+                        }
+                    }
+                }
+                if input.text != "": VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: IconKind.close;
+                        label: "Xóa ô nhập";
+                        takes-focus: false;
+                        clicked => {
+                            root.set-query("");
+                            Hub.edited("");
+                        }
+                    }
+                }
+            }
+        }
+
+        if Hub.phase != HubPhase.searching || Hub.job-shown: Divider { }
+
+        if Hub.phase == HubPhase.idle: VerticalLayout {
+            padding: 8px;
+            HorizontalLayout {
+                padding: 8px;
+                padding-left: 16px;
+                padding-bottom: 4px;
+                Caption { text: "Thử ngay"; }
+            }
+            for suggestion[index] in Hub.suggestions: RowFrame {
+                height: 40px;
+                accessible-role: button;
+                accessible-label: suggestion.sample + ", " + suggestion.description;
+                accessible-action-default => { Hub.choose-suggestion(index); }
+                clicked => { Hub.choose-suggestion(index); }
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 16px;
+                    Label {
+                        width: 180px;
+                        text: suggestion.sample;
+                        overflow: elide;
+                    }
+                    Caption {
+                        horizontal-stretch: 1;
+                        text: suggestion.description;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        if Hub.phase == HubPhase.results: ScrollArea {
+            height: min(list.preferred-height, 400px);
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                y: 0px;
+                padding: 8px;
+                spacing: 2px;
+                alignment: start;
+                accessible-role: AccessibleRole.list;
+                for row[index] in Hub.rows: VerticalLayout {
+                    property <bool> selected: index == Hub.selected;
+                    changed selected => {
+                        if (self.selected) { self.ensure-visible(ScrollBehavior.instant); }
+                    }
+                    if row.answer: AnswerRow {
+                        entry: row;
+                        selected: index == Hub.selected;
+                        actions-visible: self.selected || self.hovered;
+                        clicked => { Hub.run-row(index); }
+                        open-actions => { Hub.open-row-actions(index); }
+                    }
+                    if !row.answer: ListRow {
+                        entry: row;
+                        selected: index == Hub.selected;
+                        actions-visible: self.selected || self.hovered;
+                        clicked => { Hub.run-row(index); }
+                        open-actions => { Hub.open-row-actions(index); }
+                    }
+                }
+            }
+        }
+
+        if Hub.phase == HubPhase.no-results: VerticalLayout {
+            padding: 24px;
+            padding-top: 20px;
+            spacing: 4px;
+            Label { text: "Không có kết quả"; font-weight: Theme.strong; }
+            Caption {
+                text: "Hiện Quick Hub đọc được số tiền (ví dụ 1.250.000) và chuyển chữ VNI, TCVN3 sang Unicode.";
+                wrap: word-wrap;
+            }
+        }
+
+        if Hub.phase == HubPhase.actions || Hub.phase == HubPhase.confirm: VerticalLayout {
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 24px;
+                padding-right: 24px;
+                Label {
+                    text: Hub.subject.title;
+                    font-weight: Theme.strong;
+                    overflow: elide;
+                }
+            }
+            Divider { }
+            if Hub.phase == HubPhase.actions: ScrollArea {
+                height: min(action-list.preferred-height, 336px);
+                content-height: action-list.preferred-height;
+                action-list := VerticalLayout {
+                    y: 0px;
+                    padding: 8px;
+                    spacing: 2px;
+                    alignment: start;
+                    accessible-role: AccessibleRole.list;
+                    for action[index] in Hub.actions: ListRow {
+                        entry: action;
+                        selected: index == Hub.selected-action;
+                        clicked => { Hub.run-action(index); }
+                        changed selected => {
+                            if (self.selected) { self.ensure-visible(ScrollBehavior.instant); }
+                        }
+                    }
+                }
+            }
+            if Hub.phase == HubPhase.confirm: HorizontalLayout {
+                padding: 16px;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: start;
+                    Icon { kind: IconKind.warning; tint: Theme.danger; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    alignment: center;
+                    Label { text: Hub.confirm-title; font-weight: Theme.strong; wrap: word-wrap; }
+                    Caption {
+                        text: "Hành động này thay đổi hoặc xóa dữ liệu và có thể không hoàn tác được.";
+                        wrap: word-wrap;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        ActionButton {
+                            text: "Hủy";
+                            takes-focus: false;
+                            highlighted: !Hub.confirm-accept;
+                            clicked => { Hub.confirm(false); }
+                        }
+                        ActionButton {
+                            text: "Thực hiện";
+                            kind: ButtonKind.danger;
+                            takes-focus: false;
+                            highlighted: Hub.confirm-accept;
+                            clicked => { Hub.confirm(true); }
+                        }
+                    }
+                }
+            }
+        }
+
+        if Hub.job-shown: VerticalLayout {
+            Divider { }
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 24px;
+                padding-right: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 6px;
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Label { horizontal-stretch: 1; text: Hub.job-label; overflow: elide; }
+                        Caption { text: Hub.job-detail; horizontal-alignment: right; }
+                    }
+                    if Hub.job-running: ProgressBar { value: Hub.job-progress; }
+                }
+                if Hub.job-running: VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        text: "Hủy";
+                        takes-focus: false;
+                        clicked => { Hub.cancel-job(); }
+                    }
+                }
+            }
+        }
+
+        if Hub.notice-shown && Hub.notice-kind != NoticeKind.success: VerticalLayout {
+            Divider { }
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: start;
+                    Icon {
+                        kind: Hub.notice-kind == NoticeKind.info ? IconKind.info
+                            : Hub.notice-kind == NoticeKind.warning ? IconKind.warning : IconKind.error;
+                        tint: Hub.notice-kind == NoticeKind.info ? Theme.accent
+                            : Hub.notice-kind == NoticeKind.warning ? Theme.warning : Theme.danger;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Label { text: Hub.notice-message; wrap: word-wrap; }
+                    if Hub.notice-hint != "": Caption { text: Hub.notice-hint; wrap: word-wrap; }
+                }
+            }
+        }
+
+        Divider { }
+        Rectangle {
+            height: 40px;
+            background: Theme.canvas;
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 12px;
+                spacing: 4px;
+                HorizontalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 8px;
+                    property <bool> shown: Hub.notice-shown && Hub.notice-kind == NoticeKind.success;
+                    opacity: self.shown ? 1 : 0;
+                    animate opacity { duration: Theme.motion; easing: ease-out; }
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { kind: IconKind.check; size: 16px; tint: Theme.success; }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: Hub.notice-kind == NoticeKind.success ? Hub.notice-message : "";
+                        color: Theme.success;
+                        font-size: Theme.size-small;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                }
+                for hint in Hub.hints: VerticalLayout {
+                    alignment: center;
+                    FooterHint {
+                        hint: hint;
+                        clicked => { Hub.command(hint.command); }
+                    }
+                }
+            }
+        }
+    }
+
+    // Viền cửa sổ. Trên Windows 11, DWM bo góc và tự vẽ viền trùng lên đường này.
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-width: 1px;
+        border-color: Theme.border;
+    }
+}

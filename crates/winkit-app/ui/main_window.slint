@@ -1,0 +1,154 @@
+import { Theme } from "theme.slint";
+import { Icon, IconKind } from "icons.slint";
+import { Label, NoticeKind, Toast } from "components.slint";
+import { QuickHubPage } from "pages/quick_hub.slint";
+import { DiskRadarPage } from "pages/disk_radar.slint";
+import { LanDropPage } from "pages/lan_drop.slint";
+import { SettingsPage } from "pages/settings.slint";
+
+export enum MainPage { quick-hub, disk-radar, lan-drop, settings }
+
+export global Shell {
+    in-out property <MainPage> page;
+    in property <string> version;
+    in property <bool> toast-shown;
+    in property <NoticeKind> toast-kind;
+    in property <string> toast-message;
+    callback navigate(page: MainPage);
+}
+
+component NavItem {
+    in property <MainPage> page;
+    in property <string> text;
+    in property <IconKind> icon;
+    private property <bool> selected: Shell.page == root.page;
+
+    height: 40px;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { Shell.navigate(root.page); }
+
+    Rectangle {
+        border-radius: Theme.radius-row;
+        border-width: scope.has-focus ? 2px : 0px;
+        border-color: Theme.accent;
+        background: root.selected ? Theme.accent-soft : touch.has-hover ? Theme.subtle : transparent;
+        animate background { duration: Theme.motion; easing: ease-out; }
+    }
+    if root.selected: Rectangle {
+        x: 0px;
+        width: 3px;
+        height: 16px;
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon { kind: root.icon; tint: root.selected ? Theme.accent : Theme.text-secondary; }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.text;
+            font-weight: root.selected ? Theme.strong : Theme.regular;
+            overflow: elide;
+        }
+    }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                Shell.navigate(root.page);
+                return accept;
+            }
+            reject
+        }
+        touch := TouchArea {
+            clicked => { Shell.navigate(root.page); }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "WinKit";
+    icon: @image-url("../assets/icon-64.png");
+    preferred-width: 960px;
+    preferred-height: 640px;
+    min-width: 760px;
+    min-height: 520px;
+    background: Theme.surface;
+    default-font-family: Theme.font;
+    default-font-size: Theme.size-body;
+
+    out property <bool> is-dark: Theme.dark;
+    callback dark-changed();
+    changed is-dark => { root.dark-changed(); }
+
+    HorizontalLayout {
+        Rectangle {
+            width: 208px;
+            background: Theme.canvas;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                HorizontalLayout {
+                    height: 48px;
+                    padding-left: 10px;
+                    padding-bottom: 8px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../assets/icon.svg");
+                            width: 24px;
+                            height: 24px;
+                            accessible-role: none;
+                        }
+                    }
+                    Label { text: "WinKit"; font-weight: Theme.strong; }
+                }
+                VerticalLayout {
+                    spacing: 4px;
+                    accessible-role: tab-list;
+                    NavItem { page: MainPage.quick-hub; text: "Quick Hub"; icon: IconKind.hub; }
+                    NavItem { page: MainPage.disk-radar; text: "Disk Radar"; icon: IconKind.disk; }
+                    NavItem { page: MainPage.lan-drop; text: "LAN Drop"; icon: IconKind.devices; }
+                    NavItem { page: MainPage.settings; text: "Plugin & Cài đặt"; icon: IconKind.sliders; }
+                }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    Label {
+                        text: "Phiên bản " + Shell.version;
+                        font-size: Theme.size-caption;
+                        color: Theme.text-secondary;
+                    }
+                }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.border; }
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            if Shell.page == MainPage.quick-hub: QuickHubPage { width: 100%; height: 100%; }
+            if Shell.page == MainPage.disk-radar: DiskRadarPage { width: 100%; height: 100%; }
+            if Shell.page == MainPage.lan-drop: LanDropPage {
+                width: 100%;
+                height: 100%;
+                open-addresses => { Shell.navigate(MainPage.settings); }
+            }
+            if Shell.page == MainPage.settings: SettingsPage { width: 100%; height: 100%; }
+            toast := Toast {
+                x: (parent.width - self.width) / 2;
+                y: parent.height - self.height - 24px;
+                shown: Shell.toast-shown;
+                kind: Shell.toast-kind;
+                message: Shell.toast-message;
+            }
+        }
+    }
+}

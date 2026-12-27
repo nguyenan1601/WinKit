@@ -1,0 +1,347 @@
+import { Theme } from "theme.slint";
+import { Icon, IconKind } from "icons.slint";
+
+/// Chữ thường của ứng dụng. Chiều cao dòng 1,4 chừa chỗ cho dấu chồng như Ế, Ặ, Ộ.
+export component Label inherits Text {
+    color: Theme.text;
+    font-size: Theme.size-body;
+    font-weight: Theme.regular;
+    line-height-factor: 1.4;
+    vertical-alignment: center;
+}
+
+export component Caption inherits Label {
+    color: Theme.text-secondary;
+    font-size: Theme.size-small;
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    vertical-stretch: 0;
+    background: Theme.border;
+}
+
+export component KeyCap inherits Rectangle {
+    in property <string> text;
+    in property <bool> large;
+
+    height: root.large ? 40px : 20px;
+    min-width: self.height;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: root.large ? Theme.radius-row : Theme.radius-key;
+    border-width: 1px;
+    border-color: root.large ? Theme.control-border : Theme.border;
+    background: Theme.surface;
+
+    HorizontalLayout {
+        padding-left: root.large ? 14px : 6px;
+        padding-right: root.large ? 14px : 6px;
+        Text {
+            text: root.text;
+            color: root.large ? Theme.text : Theme.text-secondary;
+            font-size: root.large ? Theme.size-title : Theme.size-caption;
+            font-weight: root.large ? Theme.strong : Theme.regular;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component KeyCombo inherits HorizontalLayout {
+    in property <[string]> keys;
+    in property <bool> large;
+
+    spacing: root.large ? 8px : 4px;
+    alignment: start;
+    for key in root.keys: KeyCap {
+        text: key;
+        large: root.large;
+    }
+}
+
+export enum ButtonKind { standard, primary, danger, quiet }
+
+export component ActionButton {
+    in property <string> text;
+    in property <ButtonKind> kind: ButtonKind.standard;
+    in property <bool> has-icon;
+    in property <IconKind> icon;
+    in property <bool> enabled: true;
+    /// Cho nơi bàn phím do cha điều khiển (popup): vẽ viền chọn mà không giữ tiêu điểm.
+    in property <bool> highlighted;
+    in property <bool> takes-focus: true;
+    callback clicked;
+
+    private property <color> foreground: root.kind == ButtonKind.primary ? Theme.on-accent
+        : root.kind == ButtonKind.danger ? Theme.danger
+        : root.kind == ButtonKind.quiet ? Theme.accent
+        : Theme.text;
+
+    height: 32px;
+    min-width: root.text == "" ? 32px : layout.min-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+
+    if root.highlighted || scope.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: root.width + 6px;
+        height: root.height + 6px;
+        border-radius: Theme.radius-row + 3px;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+    Rectangle {
+        border-radius: Theme.radius-row;
+        border-width: root.kind == ButtonKind.primary || root.kind == ButtonKind.quiet ? 0px : 1px;
+        border-color: root.kind == ButtonKind.danger ? Theme.danger : Theme.control-border;
+        background: root.kind == ButtonKind.primary
+            ? (touch.has-hover || touch.pressed ? Theme.accent-hover : Theme.accent)
+            : touch.has-hover || touch.pressed
+                ? (root.kind == ButtonKind.danger ? Theme.danger-soft
+                    : root.kind == ButtonKind.quiet ? Theme.accent-soft : Theme.subtle)
+                : root.kind == ButtonKind.quiet ? transparent : Theme.surface;
+        animate background { duration: Theme.motion; easing: ease-out; }
+    }
+    layout := HorizontalLayout {
+        padding-left: root.kind == ButtonKind.quiet ? 8px : 12px;
+        padding-right: self.padding-left;
+        spacing: 6px;
+        alignment: center;
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+            Icon { kind: root.icon; size: 16px; tint: root.foreground; }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.foreground;
+            font-size: Theme.size-body;
+            font-weight: root.kind == ButtonKind.primary ? Theme.strong : Theme.regular;
+            vertical-alignment: center;
+        }
+    }
+    scope := FocusScope {
+        enabled: root.enabled && root.takes-focus;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+/// Nút chỉ có biểu tượng; `label` dành cho trình đọc màn hình.
+export component IconButton {
+    in property <IconKind> icon;
+    in property <string> label;
+    in property <bool> takes-focus: true;
+    callback clicked;
+
+    width: 28px;
+    height: 28px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        border-radius: Theme.radius-row;
+        border-width: scope.has-focus ? 2px : 0px;
+        border-color: Theme.accent;
+        background: touch.has-hover ? Theme.subtle : transparent;
+        animate background { duration: Theme.motion; easing: ease-out; }
+    }
+    Icon {
+        kind: root.icon;
+        size: 16px;
+        tint: touch.has-hover ? Theme.text : Theme.text-secondary;
+    }
+    scope := FocusScope {
+        enabled: root.takes-focus;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+export component ProgressBar inherits Rectangle {
+    /// 0..1; số âm nghĩa là chưa biết tổng.
+    in property <float> value;
+
+    height: 4px;
+    vertical-stretch: 0;
+    border-radius: 2px;
+    background: Theme.border;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value: root.value < 0 ? "" : round(root.value * 100);
+
+    Rectangle {
+        x: root.value < 0 ? parent.width * 0.35 : 0px;
+        width: root.value < 0 ? parent.width * 0.3 : parent.width * root.value.clamp(0, 1);
+        border-radius: 2px;
+        background: Theme.accent;
+        animate width { duration: Theme.motion; easing: ease-out; }
+    }
+}
+
+export enum NoticeKind { success, info, warning, error }
+
+/// Thông báo nằm trong bố cục: nói điều gì xảy ra và cần làm gì.
+export component Notice inherits Rectangle {
+    in property <NoticeKind> kind;
+    in property <string> message;
+    in property <string> hint;
+    private property <color> tone: root.kind == NoticeKind.success ? Theme.success
+        : root.kind == NoticeKind.warning ? Theme.warning
+        : root.kind == NoticeKind.error ? Theme.danger
+        : Theme.accent;
+
+    border-radius: Theme.radius-card;
+    background: root.kind == NoticeKind.warning ? Theme.warning-soft
+        : root.kind == NoticeKind.error ? Theme.danger-soft
+        : root.kind == NoticeKind.info ? Theme.accent-soft
+        : Theme.subtle;
+    accessible-role: text;
+    accessible-label: root.message + " " + root.hint;
+
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            Icon {
+                kind: root.kind == NoticeKind.success ? IconKind.check
+                    : root.kind == NoticeKind.warning ? IconKind.warning
+                    : root.kind == NoticeKind.error ? IconKind.error
+                    : IconKind.info;
+                tint: root.tone;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            alignment: center;
+            Label { text: root.message; wrap: word-wrap; }
+            if root.hint != "": Label {
+                text: root.hint;
+                font-size: Theme.size-small;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}
+
+/// Thông báo ngắn nổi ở đáy cửa sổ chính. Rust quyết định khi nào hiện và ẩn.
+export component Toast inherits Rectangle {
+    in property <bool> shown;
+    in property <NoticeKind> kind;
+    in property <string> message;
+
+    width: min(row.preferred-width, 560px);
+    height: row.preferred-height;
+    border-radius: Theme.radius-card;
+    background: Theme.text;
+    opacity: root.shown ? 1 : 0;
+    animate opacity { duration: Theme.motion; easing: ease-out; }
+
+    row := HorizontalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                kind: root.kind == NoticeKind.success ? IconKind.check
+                    : root.kind == NoticeKind.info ? IconKind.info : IconKind.error;
+                size: 16px;
+                tint: Theme.surface;
+            }
+        }
+        Text {
+            text: root.message;
+            color: Theme.surface;
+            font-size: Theme.size-body;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+    }
+}
+
+/// Vùng cuộn dọc với thanh trượt mảnh, chỉ hiện khi nội dung dài hơn khung.
+export component ScrollArea {
+    in property <length> content-height;
+    private property <bool> overflows: root.content-height > root.height + 1px;
+
+    // Phải nói rõ vị trí và kích thước: không có layout bao ngoài, Slint sẽ căn giữa theo
+    // kích thước tự nhiên của nội dung.
+    flick := Flickable {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        content-width: root.width;
+        content-height: max(root.content-height, root.height);
+        interactive: root.overflows;
+        mouse-drag-pan-enabled: false;
+        @children
+    }
+    if root.overflows: Rectangle {
+        x: root.width - 8px;
+        y: 0px;
+        width: 8px;
+        height: root.height;
+        thumb := Rectangle {
+            property <length> track: root.height - 8px;
+            x: 2px;
+            width: bar.has-hover || bar.pressed ? 6px : 4px;
+            height: max(24px, self.track * (root.height / root.content-height));
+            y: 4px + (self.track - self.height)
+                * (-flick.content-y / (root.content-height - root.height)).clamp(0, 1);
+            border-radius: self.width / 2;
+            background: Theme.control-border;
+            opacity: bar.has-hover || bar.pressed ? 1 : 0.6;
+            animate width, opacity { duration: Theme.motion; easing: ease-out; }
+        }
+        bar := TouchArea {
+            property <length> grabbed-at;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) { self.grabbed-at = flick.content-y; }
+            }
+            moved => {
+                if (self.pressed) {
+                    flick.content-y = (self.grabbed-at
+                        - (self.mouse-y - self.pressed-y) * (root.content-height / root.height))
+                        .clamp(root.height - root.content-height, 0px);
+                }
+            }
+        }
+    }
+}

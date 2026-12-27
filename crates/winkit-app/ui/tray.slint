@@ -1,0 +1,22 @@
+export component Tray inherits SystemTrayIcon {
+    in property <string> hotkey;
+    in property <bool> hotkey-active;
+    callback open-hub();
+    callback open-main();
+    callback quit();
+
+    icon: @image-url("../assets/icon-32.png");
+    title: "WinKit";
+    tooltip: root.hotkey-active
+        ? "WinKit\n" + root.hotkey + " để mở Quick Hub"
+        : "WinKit\nPhím gọi nhanh chưa hoạt động. Mở WinKit để đổi phím.";
+
+    clicked => { root.open-main(); }
+
+    Menu {
+        MenuItem { title: "Mở Quick Hub"; activated => { root.open-hub(); } }
+        MenuItem { title: "Mở WinKit"; activated => { root.open-main(); } }
+        MenuSeparator { }
+        MenuItem { title: "Thoát"; activated => { root.quit(); } }
+    }
+}

@@ -1,0 +1,54 @@
+import { Palette } from "std-widgets.slint";
+
+export enum ThemeMode { system, light, dark }
+
+/// Bảng màu "men lam": nền sứ nguội, một màu coban làm điểm nhấn.
+/// Mỗi cửa sổ có bản riêng của global này, nên Rust phải đặt `mode` cho từng cửa sổ.
+export global Theme {
+    in property <ThemeMode> mode: ThemeMode.system;
+    out property <bool> dark: mode == ThemeMode.dark
+        || (mode == ThemeMode.system && Palette.color-scheme == ColorScheme.dark);
+
+    // Bề mặt
+    out property <color> canvas: dark ? #141922 : #F3F5F8;
+    out property <color> surface: dark ? #1C2330 : #FFFFFF;
+    out property <color> subtle: dark ? #252E3E : #EAEEF4;
+    out property <color> border: dark ? #303A4C : #DDE3EC;
+    /// Viền của ô nhập, nút: cần đạt 3:1 với nền vì nó báo "chỗ này bấm được".
+    out property <color> control-border: dark ? #66748D : #808CA0;
+
+    // Chữ
+    out property <color> text: dark ? #E8ECF4 : #18202E;
+    out property <color> text-secondary: dark ? #9DA9BD : #586377;
+
+    // Điểm nhấn
+    out property <color> accent: dark ? #8FACF2 : #2C4FA3;
+    out property <color> accent-hover: dark ? #A6BDF6 : #24428A;
+    out property <color> accent-soft: dark ? #26345A : #E5EBF9;
+    out property <color> on-accent: dark ? #111827 : #FFFFFF;
+
+    // Trạng thái, luôn đi kèm biểu tượng hoặc chữ
+    out property <color> success: dark ? #6FCBA0 : #23714F;
+    out property <color> warning: dark ? #E5B567 : #94600F;
+    out property <color> danger: dark ? #F0938B : #B0332B;
+    out property <color> warning-soft: dark ? #342E24 : #FAF3E6;
+    out property <color> danger-soft: dark ? #38272D : #FBEDEC;
+
+    // Kiểu chữ
+    out property <string> font: "Segoe UI Variable";
+    out property <length> size-caption: 12px;
+    out property <length> size-small: 13px;
+    out property <length> size-body: 14px;
+    out property <length> size-title: 18px;
+    out property <length> size-display: 24px;
+    out property <int> regular: 400;
+    out property <int> strong: 600;
+
+    // Bo góc theo vai trò
+    out property <length> radius-popup: 12px;
+    out property <length> radius-card: 8px;
+    out property <length> radius-row: 6px;
+    out property <length> radius-key: 4px;
+
+    out property <duration> motion: 140ms;
+}

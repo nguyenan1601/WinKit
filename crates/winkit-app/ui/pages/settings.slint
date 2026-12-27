@@ -1,0 +1,414 @@
+import { Theme, ThemeMode } from "../theme.slint";
+import { Icon, IconKind } from "../icons.slint";
+import {
+    ActionButton, ButtonKind, Caption, Divider, IconButton, KeyCombo, Label, Notice, NoticeKind,
+    ProgressBar
+} from "../components.slint";
+import { Card, Page, Section } from "page.slint";
+
+export struct PluginRow { name: string, version: string, description: string }
+export struct AddressRow { address: string, kind: string, adapter: string, usable: bool }
+export enum JobState { queued, running, done, failed, cancelled }
+export struct JobRow { id: string, label: string, detail: string, state: JobState, progress: float }
+
+export global SettingsView {
+    in property <[string]> hotkey;
+    in property <bool> hotkey-active;
+    in property <bool> recording;
+    /// Các phím đang giữ trong lúc ghi.
+    in property <[string]> recording-keys;
+    in property <[string]> hotkey-choices;
+    in property <NoticeKind> hotkey-notice-kind;
+    in property <string> hotkey-message;
+    in property <string> hotkey-hint;
+    in property <ThemeMode> theme;
+    in property <[PluginRow]> plugins;
+    in property <[AddressRow]> addresses;
+    in property <bool> addresses-loading;
+    in property <string> addresses-problem;
+    in property <[JobRow]> jobs;
+
+    callback start-recording();
+    callback cancel-recording();
+    callback recorded-key(text: string, control: bool, alt: bool, shift: bool, meta: bool, pressed: bool);
+    callback recorder-lost-focus();
+    callback choose-hotkey(index: int);
+    callback choose-theme(mode: ThemeMode);
+    callback refresh-addresses();
+    callback copy-address(index: int);
+    callback start-demo-job();
+    callback cancel-job(id: string);
+}
+
+component HotkeyRecorder inherits Rectangle {
+    height: 64px;
+    border-radius: Theme.radius-card;
+    border-width: 2px;
+    border-color: Theme.accent;
+    background: Theme.surface;
+    accessible-role: groupbox;
+    accessible-label: "Đang chờ tổ hợp phím mới. Nhấn Esc để hủy.";
+
+    scope := FocusScope {
+        init => { self.focus(); }
+        capture-key-pressed(event) => {
+            SettingsView.recorded-key(event.text, event.modifiers.control, event.modifiers.alt,
+                event.modifiers.shift, event.modifiers.meta, true);
+            accept
+        }
+        capture-key-released(event) => {
+            SettingsView.recorded-key(event.text, event.modifiers.control, event.modifiers.alt,
+                event.modifiers.shift, event.modifiers.meta, false);
+            accept
+        }
+        focus-lost(reason) => { SettingsView.recorder-lost-focus(); }
+
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 16px;
+            if SettingsView.recording-keys.length == 0: VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Label { text: "Nhấn tổ hợp phím mới"; }
+                Caption { text: "Cần có Ctrl, Alt hoặc Win, ví dụ Ctrl + Alt + K."; }
+            }
+            if SettingsView.recording-keys.length > 0: VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                KeyCombo { keys: SettingsView.recording-keys; }
+            }
+            VerticalLayout {
+                alignment: center;
+                ActionButton {
+                    text: "Hủy";
+                    takes-focus: false;
+                    clicked => { SettingsView.cancel-recording(); }
+                }
+            }
+        }
+    }
+}
+
+component HotkeyChoice {
+    in property <string> text;
+    callback clicked;
+
+    height: 28px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: Theme.radius-row;
+        background: touch.has-hover ? Theme.accent-soft : Theme.subtle;
+        animate background { duration: Theme.motion; easing: ease-out; }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.size-small;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component ThemeOption {
+    in property <string> text;
+    in property <IconKind> icon;
+    in property <bool> selected;
+    callback clicked;
+
+    height: 32px;
+    horizontal-stretch: 1;
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: Theme.radius-row;
+        border-width: scope.has-focus ? 2px : root.selected ? 1px : 0px;
+        border-color: scope.has-focus ? Theme.accent : Theme.control-border;
+        background: root.selected ? Theme.surface : transparent;
+        animate background { duration: Theme.motion; easing: ease-out; }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                kind: root.icon;
+                size: 16px;
+                tint: root.selected ? Theme.accent : Theme.text-secondary;
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.selected || touch.has-hover ? Theme.text : Theme.text-secondary;
+            font-size: Theme.size-body;
+            font-weight: root.selected ? Theme.strong : Theme.regular;
+            vertical-alignment: center;
+        }
+    }
+    scope := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+export component SettingsPage inherits Page {
+    title: "Plugin & Cài đặt";
+
+    Section {
+        title: "Phím gọi nhanh";
+        description: "Mở hoặc đóng Quick Hub từ bất kỳ ứng dụng nào.";
+        if !SettingsView.recording: Card {
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    if SettingsView.hotkey-active: KeyCombo { keys: SettingsView.hotkey; }
+                    if !SettingsView.hotkey-active: Label {
+                        text: "Chưa có phím nào hoạt động";
+                        color: Theme.text-secondary;
+                    }
+                }
+                ActionButton {
+                    text: "Đổi phím";
+                    clicked => { SettingsView.start-recording(); }
+                }
+            }
+        }
+        if SettingsView.recording: HotkeyRecorder { }
+        if SettingsView.hotkey-message != "": Notice {
+            kind: SettingsView.hotkey-notice-kind;
+            message: SettingsView.hotkey-message;
+            hint: SettingsView.hotkey-hint;
+        }
+        if SettingsView.recording: HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Caption { text: "Hoặc chọn nhanh"; }
+            for choice[index] in SettingsView.hotkey-choices: HotkeyChoice {
+                text: choice;
+                clicked => { SettingsView.choose-hotkey(index); }
+            }
+        }
+    }
+
+    Section {
+        title: "Giao diện";
+        Rectangle {
+            height: 40px;
+            border-radius: Theme.radius-card;
+            background: Theme.subtle;
+            accessible-role: radio-group;
+            accessible-label: "Giao diện";
+            HorizontalLayout {
+                padding: 4px;
+                spacing: 4px;
+                ThemeOption {
+                    text: "Theo Windows";
+                    icon: IconKind.monitor;
+                    selected: SettingsView.theme == ThemeMode.system;
+                    clicked => { SettingsView.choose-theme(ThemeMode.system); }
+                }
+                ThemeOption {
+                    text: "Sáng";
+                    icon: IconKind.sun;
+                    selected: SettingsView.theme == ThemeMode.light;
+                    clicked => { SettingsView.choose-theme(ThemeMode.light); }
+                }
+                ThemeOption {
+                    text: "Tối";
+                    icon: IconKind.moon;
+                    selected: SettingsView.theme == ThemeMode.dark;
+                    clicked => { SettingsView.choose-theme(ThemeMode.dark); }
+                }
+            }
+        }
+    }
+
+    Section {
+        title: "Plugin";
+        description: "Các plugin có sẵn trong WinKit và đang chạy.";
+        Card {
+            for plugin[index] in SettingsView.plugins: VerticalLayout {
+                if index > 0: Divider { }
+                HorizontalLayout {
+                    padding: 12px;
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { kind: IconKind.plug; tint: Theme.text-secondary; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        Label { text: plugin.name; }
+                        Caption { text: plugin.description; wrap: word-wrap; }
+                    }
+                    Caption { text: plugin.version; }
+                }
+            }
+        }
+    }
+
+    addresses := VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Label { text: "Địa chỉ trong mạng LAN"; font-weight: Theme.strong; }
+                Caption { text: "Máy khác cùng mạng dùng địa chỉ này để tìm thấy máy bạn."; wrap: word-wrap; }
+            }
+            VerticalLayout {
+                alignment: center;
+                ActionButton {
+                    text: SettingsView.addresses-loading ? "Đang tìm" : "Làm mới";
+                    has-icon: true;
+                    icon: IconKind.refresh;
+                    enabled: !SettingsView.addresses-loading;
+                    clicked => { SettingsView.refresh-addresses(); }
+                }
+            }
+        }
+        if SettingsView.addresses-problem != "": Notice {
+            kind: NoticeKind.error;
+            message: SettingsView.addresses-problem;
+            hint: "Kiểm tra kết nối mạng rồi bấm Làm mới.";
+        }
+        if SettingsView.addresses-problem == "" && SettingsView.addresses.length == 0
+            && !SettingsView.addresses-loading: Notice {
+            kind: NoticeKind.info;
+            message: "Máy này chưa có địa chỉ nào trong mạng LAN";
+            hint: "Kết nối Wi-Fi hoặc cắm dây mạng rồi bấm Làm mới.";
+        }
+        if SettingsView.addresses.length > 0: Card {
+            for row[index] in SettingsView.addresses: VerticalLayout {
+                if index > 0: Divider { }
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 16px;
+                    padding-right: 12px;
+                    spacing: 16px;
+                    Label {
+                        width: 128px;
+                        text: row.address;
+                        font-weight: row.usable ? Theme.strong : Theme.regular;
+                        color: row.usable ? Theme.text : Theme.text-secondary;
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Label { text: row.kind; overflow: elide; }
+                        Caption { text: row.adapter; font-size: Theme.size-caption; overflow: elide; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            icon: IconKind.copy;
+                            label: "Sao chép " + row.address;
+                            clicked => { SettingsView.copy-address(index); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Label { text: "Tác vụ nền"; font-weight: Theme.strong; }
+                Caption {
+                    text: SettingsView.jobs.length == 0
+                        ? "Chưa có tác vụ nào. Chạy thử một tác vụ mẫu để xem tiến độ và cách hủy."
+                        : "Tác vụ đang chạy và vừa kết thúc.";
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                ActionButton {
+                    text: "Chạy thử";
+                    has-icon: true;
+                    icon: IconKind.play;
+                    clicked => { SettingsView.start-demo-job(); }
+                }
+            }
+        }
+        if SettingsView.jobs.length > 0: Card {
+            for job[index] in SettingsView.jobs: VerticalLayout {
+                if index > 0: Divider { }
+                HorizontalLayout {
+                    min-height: 56px;
+                    padding: 10px;
+                    padding-left: 16px;
+                    padding-right: 12px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            kind: job.state == JobState.done ? IconKind.check
+                                : job.state == JobState.failed ? IconKind.error
+                                : job.state == JobState.cancelled ? IconKind.close
+                                : IconKind.play;
+                            tint: job.state == JobState.done ? Theme.success
+                                : job.state == JobState.failed ? Theme.danger
+                                : job.state == JobState.cancelled ? Theme.text-secondary
+                                : Theme.accent;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 16px;
+                            Label { horizontal-stretch: 1; text: job.label; overflow: elide; }
+                            Caption { text: job.detail; horizontal-alignment: right; }
+                        }
+                        if job.state == JobState.running || job.state == JobState.queued: ProgressBar {
+                            value: job.progress;
+                        }
+                    }
+                    if job.state == JobState.running || job.state == JobState.queued: VerticalLayout {
+                        alignment: center;
+                        ActionButton {
+                            text: "Hủy";
+                            clicked => { SettingsView.cancel-job(job.id); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -4,7 +4,9 @@ Bộ tiện ích Windows bằng Rust và Slint, dùng tiếng Việt, chạy t�
 
 ## Dùng thử Milestone 1
 
-Mở Quick Hub, nhập `1250000` để đọc số thành chữ hoặc dán văn bản VNI/TCVN3 để chuyển sang Unicode. Dùng ↑ ↓ để chọn, **Tab** để xem hành động, **Enter** để thực hiện và **Esc** để quay lại. Trong **Plugin & Cài đặt**, bạn có thể đổi phím gọi nhanh, xem địa chỉ LAN và đổi giao diện sáng/tối.
+Nhấn **Ctrl + Alt + Space** để mở Quick Hub. Nhập `1250000` để đọc số tiền thành chữ hoặc dán văn bản VNI/TCVN3 để chuyển sang Unicode. Nếu đoạn chữ quá ngắn để nhận diện, chẳng hạn `Vieät`, nhấn **Tab** và chọn chuyển mã VNI để nhận `Việt`.
+
+Dùng ↑ ↓ để chọn, **Tab** để xem hành động, **Enter** để thực hiện và **Esc** để quay lại. Trong **Plugin & Cài đặt**, bạn có thể đổi phím gọi nhanh, xem địa chỉ LAN và đổi giao diện sáng/tối.
 
 Tìm tệp và lịch sử clipboard, Disk Radar và LAN Drop sẽ được triển khai ở các mốc sau. Bản này không tự thu thập clipboard, xóa tệp hay mở máy chủ LAN.
 
@@ -46,7 +48,9 @@ cargo test -p winkit-core --features serde --all-targets
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 .\scripts\check-deps.ps1
-cargo test -p winkit-win --tests -- --ignored --test-threads=1
+cargo test -p winkit-app --test ui_shots -- --ignored
 ```
 
-Trước khi phát hành cần kiểm tra thủ công UniKey, EVKey và Windows Telex khi gõ nhanh, sửa giữa từ và chuyển DPI. Chỉ kiểm chứng thao tác chuyển vào Thùng rác và khôi phục trên máy thử cô lập. Chưa bật xóa tệp trong giao diện.
+Test `ui_shots` dùng cửa sổ giả lập và lưu ảnh ở `.tmp/shots/`. Trước khi phát hành cần kiểm tra thủ công UniKey, EVKey và Windows Telex khi gõ nhanh, sửa giữa từ và chuyển DPI.
+
+Chỉ chạy `cargo test -p winkit-win --tests -- --ignored --test-threads=1` trên máy thử cô lập. Các test này dùng clipboard, phím tắt và Thùng rác thật. Chưa bật xóa tệp trong giao diện.

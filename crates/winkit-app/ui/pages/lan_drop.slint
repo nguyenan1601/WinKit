@@ -1,0 +1,43 @@
+import { IconKind } from "../icons.slint";
+import { ActionButton, NoticeKind, Notice } from "../components.slint";
+import { InDevelopment, Page, PointList } from "page.slint";
+
+export component LanDropPage inherits Page {
+    callback open-addresses;
+
+    title: "LAN Drop";
+    lead: "Gửi tệp gốc từ máy này sang điện thoại hoặc máy khác trong cùng mạng.";
+
+    InDevelopment { }
+    PointList {
+        points: [
+            {
+                icon: IconKind.devices,
+                title: "Quét mã QR để tải",
+                detail: "Điện thoại mở bằng trình duyệt có sẵn, không phải cài thêm ứng dụng.",
+            },
+            {
+                icon: IconKind.copy,
+                title: "Giữ nguyên tệp gốc",
+                detail: "Ảnh và video không bị nén, tệp không đi qua máy chủ nào bên ngoài.",
+            },
+            {
+                icon: IconKind.warning,
+                title: "Chỉ dùng trên mạng bạn tin cậy",
+                detail: "Đường truyền trong mạng nội bộ không được mã hóa, nên tránh Wi-Fi công cộng.",
+            },
+        ];
+    }
+    Notice {
+        kind: NoticeKind.info;
+        message: "Xem trước địa chỉ của máy này trong mạng";
+        hint: "LAN Drop sẽ dùng một trong các địa chỉ đó để chia sẻ tệp.";
+        VerticalLayout {
+            alignment: center;
+            ActionButton {
+                text: "Xem địa chỉ LAN";
+                clicked => { root.open-addresses(); }
+            }
+        }
+    }
+}

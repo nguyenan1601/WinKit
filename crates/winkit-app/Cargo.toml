@@ -1,0 +1,50 @@
+[package]
+name = "winkit-app"
+description = "WinKit: tiện ích hệ thống Windows gọn nhẹ"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "winkit"
+path = "src/main.rs"
+
+[dependencies]
+raw-window-handle.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time"] }
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+winkit-core.workspace = true
+winkit-plugins.workspace = true
+winkit-win.workspace = true
+
+[dependencies.slint]
+version = "=1.19.1"
+default-features = false
+features = [
+    "std",
+    "compat-1-18",
+    "backend-winit",
+    "renderer-software",
+    "software-renderer-systemfonts",
+    "software-renderer-path",
+    "accessibility",
+    "system-tray",
+    "raw-window-handle-06",
+]
+
+[build-dependencies]
+slint-build = "=1.19.1"
+winresource = "0.1"
+
+[dev-dependencies]
+png = "0.18"

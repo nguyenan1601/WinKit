@@ -1,0 +1,34 @@
+import { IconKind } from "../icons.slint";
+import { NoticeKind, Notice } from "../components.slint";
+import { InDevelopment, Page, PointList } from "page.slint";
+
+export component DiskRadarPage inherits Page {
+    title: "Disk Radar";
+    lead: "Cho biết thư mục nào đang chiếm chỗ và tệp nào bị lưu trùng.";
+
+    InDevelopment { }
+    PointList {
+        points: [
+            {
+                icon: IconKind.disk,
+                title: "Xem dung lượng theo thư mục",
+                detail: "Quét thư mục bạn chọn và xếp những mục lớn nhất lên đầu.",
+            },
+            {
+                icon: IconKind.copy,
+                title: "Tìm tệp trùng",
+                detail: "So nội dung thật của tệp, không chỉ so tên hay kích thước, và luôn giữ lại ít nhất một bản.",
+            },
+            {
+                icon: IconKind.refresh,
+                title: "Dọn mà vẫn lấy lại được",
+                detail: "Tệp được chuyển vào Thùng rác. Tệp nào không vào được Thùng rác thì WinKit để nguyên.",
+            },
+        ];
+    }
+    Notice {
+        kind: NoticeKind.info;
+        message: "Cần dọn ổ đĩa ngay bây giờ?";
+        hint: "Mở Cài đặt của Windows, vào Hệ thống rồi Bộ nhớ để xem dung lượng theo từng loại tệp.";
+    }
+}
